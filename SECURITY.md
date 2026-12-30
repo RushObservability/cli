@@ -61,8 +61,7 @@ and scanner output without a demonstrated impact.
 
 - Formatting, Clippy (`-D warnings`), and the test suite gate every pull
   request, across every platform the release ships
-- `cargo audit` for RustSec advisories and `cargo deny` for the dependency,
-  license and source policy
+- `cargo deny` for RustSec advisories, dependency, license and source policy
 - gitleaks scans the full repository history for secrets
 - Dependabot version updates for Cargo and GitHub Actions, plus Dependabot
   alerts from the GitHub Advisory Database
