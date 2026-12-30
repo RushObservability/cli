@@ -104,6 +104,51 @@ fn json_tail_exits_on_both_auth_failures_without_retry() {
 }
 
 #[test]
+fn loopback_key_never_reaches_an_http_proxy() {
+    let api = Server::start(vec![Response::new(401, "")]);
+    let proxy = Server::start(vec![Response::new(401, "")]);
+    let (mut cmd, _directory) = command(&api.url);
+    let output = Process(
+        cmd.args(["--output", "json"])
+            .env_remove("http_proxy")
+            .env_remove("NO_PROXY")
+            .env_remove("no_proxy")
+            .env_remove("ALL_PROXY")
+            .env_remove("all_proxy")
+            .env("HTTP_PROXY", &proxy.url)
+            .env("RUSH_API_KEY", "integration-test-key")
+            .spawn()
+            .unwrap(),
+    )
+    .output();
+    assert!(!output.status.success());
+    assert_eq!(api.requests.try_iter().count(), 1);
+    assert_eq!(proxy.requests.try_iter().count(), 0);
+}
+
+#[test]
+fn remote_http_with_explicit_opt_in_keeps_proxy_support() {
+    let proxy = Server::start(vec![Response::new(401, "")]);
+    let (mut cmd, _directory) = command("http://example.invalid");
+    let output = Process(
+        cmd.args(["--output", "json"])
+            .env_remove("http_proxy")
+            .env_remove("NO_PROXY")
+            .env_remove("no_proxy")
+            .env_remove("ALL_PROXY")
+            .env_remove("all_proxy")
+            .env("HTTP_PROXY", &proxy.url)
+            .env("RUSH_API_KEY", "integration-test-key")
+            .env("RUSH_ALLOW_INSECURE_HTTP", "1")
+            .spawn()
+            .unwrap(),
+    )
+    .output();
+    assert!(!output.status.success());
+    assert_eq!(proxy.requests.try_iter().count(), 1);
+}
+
+#[test]
 fn json_tail_apm_maps_http_fields_and_severity() {
     let server = Server::start(vec![Response::new(200,json!({"version":"v1","signal":"spans","operation":"search","data":{"rows":[{"timestamp":42,"service_name":"payments","span_name":"request","http_method":"POST","http_path":"/pay","http_status_code":503,"duration_ns":1000,"trace_id":"trace","span_id":"span"}]}}).to_string()),Response::new(403,"")]);
     let (mut cmd, _directory) = command(&server.url);

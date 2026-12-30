@@ -5,6 +5,7 @@ use reqwest::{Client, StatusCode};
 use serde::Deserialize;
 use serde_json::json;
 use thiserror::Error;
+use url::Url;
 
 #[cfg(test)]
 #[path = "api_tests.rs"]
@@ -113,13 +114,16 @@ pub struct RushClient {
 
 impl RushClient {
     pub fn new(config: &Config) -> Result<Self, reqwest::Error> {
+        let mut http = Client::builder()
+            .redirect(reqwest::redirect::Policy::none())
+            .connect_timeout(Duration::from_secs(5))
+            .timeout(Duration::from_secs(20))
+            .user_agent(concat!("rush-cli/", env!("CARGO_PKG_VERSION")));
+        if Url::parse(&config.url).is_ok_and(|url| crate::config::is_loopback_host(&url)) {
+            http = http.no_proxy();
+        }
         Ok(Self {
-            http: Client::builder()
-                .redirect(reqwest::redirect::Policy::none())
-                .connect_timeout(Duration::from_secs(5))
-                .timeout(Duration::from_secs(20))
-                .user_agent(concat!("rush-cli/", env!("CARGO_PKG_VERSION")))
-                .build()?,
+            http: http.build()?,
             base_url: config.url.clone(),
             tenant: config.tenant.clone(),
             api_key: config.api_key.clone(),
